@@ -9,4 +9,4 @@ permissions:
 jobs:
   component:
     # A commit on main of Slopinux/slopinux.
-    uses: Slopinux/slopinux/.github/workflows/component.yml@d5f1f34dedf3673bd2f4d7d3e689db1b8ab1cd69
+    uses: Slopinux/slopinux/.github/workflows/component.yml@8ece5da47d423b930c89ea4390c1bbd274c35b2c

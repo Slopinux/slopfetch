@@ -1,75 +1,45 @@
 # Builds, tests and prepares releases of slopfetch with the Slopinux SDK that sdk.lock pins.
 #
-#   make             build and audit build/bin/slopfetch
+#   make             build and audit the programs in build/bin
 #   make check       and run the host tests, the static analysis and a second build
 #   make run-tests   boot it in Slopinux in QEMU (KERNEL=... for another kernel)
 #   make release     write the unsigned release to build/release and try it with throwaway
 #                    keys, also as an update from version 0.0.0; VERSION=X.Y.Z must be the
-#                    version in slopfetch/main.c, which is the default
+#                    version that settings.mk names, which is the default. A library's
+#                    release is its source archive, which must give the same library
 #   make clean       remove build/ and sdk/; needed before another release or SDK
+#
+# The targets are in sdk/component.mk, and what only slopfetch needs is in settings.mk.
 
-.PHONY: all check run-tests release clean analyze repro-check
+COMPONENT := slopfetch
+
+.PHONY: all clean
 all:
 
-# sdk.lock is one line: the SHA-256 and the URL of the archive. make fetches it if there is
-# no sdk/ and then starts again. tar -m: the times in the archive are 0.
-sdk/sdk.mk: sdk.lock
+# NAME.lock is one line, the SHA-256 and the URL of an archive that holds the directory NAME/:
+# sdk.lock for the SDK, any other for the source of a library. make fetches what is not there
+# and then starts again. tar -m: the times in the archive are 0.
+define FETCH
 	@set -eu; \
-	if [ -e sdk ]; then echo "sdk/ is older than sdk.lock: run make clean" >&2; exit 1; fi; \
-	read -r sum url <sdk.lock; file="build/$${url##*/}"; mkdir -p build; \
+	if [ -e $(@D) ]; then echo "$(@D)/ is older than $<: $(1)" >&2; exit 1; fi; \
+	read -r sum url <$<; file="build/$${url##*/}"; mkdir -p build; \
 	if [ ! -e "$$file" ]; then \
 	    curl --fail --silent --show-error --location --proto '=https' --output "$$file" "$$url"; \
 	fi; \
 	echo "$$sum  $$file" | sha256sum --check --strict --quiet; \
 	tar -xzmf "$$file"
+endef
+
+sdk/component.mk: sdk.lock
+	$(call FETCH,run make clean)
+%/vars.mk %/library.mk: %.lock
+	$(call FETCH,delete it and run make again)
 
 ifneq ($(MAKECMDGOALS),clean)
-include sdk/sdk.mk
+include sdk/component.mk
 endif
 
-# make reads this part when sdk/ is there.
-ifneq ($(BUILD),)
-ALL_TARGETS   :=
-CHECK_TARGETS := analyze repro-check
-include slopfetch/vars.mk
-include slopfetch/rules.mk
-$(eval $(call BOOT_TEST,slopfetch,tests/slopfetch/boot.sl,slopfetch))
-
-all: $(ALL_TARGETS)
-
-check: all $(CHECK_TARGETS)
-
-run-tests: boot-test-slopfetch
-
-# GCC's static analyzer. A warning is an error.
-analyze:
-	@mkdir -p $(BUILD)/test
-	@for source in slopfetch/*.c; do \
-	    $(BUILD_STEP) $(LOGS)/analyze-$${source##*/}.log \
-	        $(CC) $(CFLAGS) -fanalyzer -c -o $(BUILD)/test/analyze.o $$source || exit 1; \
-	done
-	@echo "analyze: PASS"
-
-# A second build in another directory gives the same program.
-repro-check: $(SLOPFETCH_AUDIT)
-	@rm -rf $(BUILD)/test/repro
-	@$(MAKE) --no-print-directory BUILD=$(BUILD)/test/repro $(BUILD)/test/repro/bin/slopfetch
-	@cmp $(SLOPFETCH) $(BUILD)/test/repro/bin/slopfetch
-	@echo "repro-check: PASS"
-
-# Expanded when the program is built.
-PROGRAM_VERSION = $(lastword $(shell $(SLOPFETCH) --version))
-VERSION ?= $(PROGRAM_VERSION)
-FILES := --sources LICENSE $(sort $(wildcard slopfetch/*.[ch])) \
-         --programs bin/slopfetch=build/bin/slopfetch
-release: $(SLOPFETCH_AUDIT)
-	@if [ "$(VERSION)" != "$(PROGRAM_VERSION)" ]; then \
-	    echo "release: VERSION is $(VERSION), but the program says $(PROGRAM_VERSION)" >&2; exit 1; \
-	fi
-	@$(PYTHON) sdk/release.py prepare recipe 0.0.0 build/previous $(FILES)
-	@$(PYTHON) sdk/release.py prepare recipe $(VERSION) build/release $(FILES)
-	@$(PYTHON) sdk/release.py try build/release sdk/bin/spam --previous build/previous
-endif
-
+# Some tests leave directories that rm may not empty.
 clean:
+	[ ! -d build ] || find build -type d ! -perm -u=rwx -exec chmod u+rwx {} \;
 	rm -rf build sdk
