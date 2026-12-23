@@ -1,7 +1,7 @@
 # slopfetch status
 
 Only verified facts, current state only: replace outdated text, do not add a log
-(AGENTS.md §2). Older evidence: [STATUS-ARCHIVE.md](../STATUS-ARCHIVE.md).
+(AGENTS.md §2). Older evidence: [STATUS-ARCHIVE.md](https://github.com/Slopinux/slopinux/blob/main/docs/STATUS-ARCHIVE.md).
 
 ## In progress
 
@@ -26,6 +26,6 @@ None recorded besides *Known problems* above.
 ## Next tasks
 
 1. Finish the move to its own repository
-   ([the steps](../DECENTRALIZATION.md#moving-slopfetch), D-246).
+   ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-slopfetch), D-246).
 2. Owner answer on the Packages field (D-148).
 3. Add a committed QEMU suite if the owners want one.
