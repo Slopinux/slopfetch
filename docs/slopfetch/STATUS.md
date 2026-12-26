@@ -14,10 +14,11 @@ Only verified facts, current state only: replace outdated text, do not add a log
 
 - **State:** UNIT-TESTED
 - **Implemented:** C17 system-information tool: original logo, OS/Host/Kernel/Uptime/Packages/Shell/User/Memory/CPU/Disk/Terminal, color and flags; `SLOPFETCH_OS_RELEASE` test seam and trim-before-unquote os-release parsing
+- **Release:** 0.1.3, tag `v0.1.3`, published in the SPAM channel `dev` on 2026-12-26 as a package and as a recipe
 - **Missing:** a committed QEMU suite of the package's installation (it is ad hoc); no GPU/resolution/JSON; package count is store objects including unreferenced/build-dependency objects (D-148 owner question)
-- **Builds:** ok 2026-12-13 (ELF audit)
-- **Tests:** host `slopfetch-test` 47 checks (PTY color, `NO_COLOR` empty/non-empty, os-release trimming/empty fallback, negative store names, non-ASCII sanitization); `make analyze` PASS; host and ad hoc QEMU live-repo installs PASS (root and alice); its boot test in the SDK's test image, the trial release and the recipe's commands on the host PASS 2026-12-23
-- **Known problems:** `/proc`/`statfs` Linux only; values are those of the running host; the published 0.1.2 archive was built outside the tree
+- **Builds:** ok 2026-12-26 with `sdk-2` (ELF audit)
+- **Tests:** host `slopfetch-test` 47 checks (PTY color, `NO_COLOR` empty/non-empty, os-release trimming/empty fallback, negative store names, non-ASCII sanitization); `make analyze` PASS; host and ad hoc QEMU live-repo installs PASS (root and alice); `make check`, `make run-tests` and `make release` PASS 2026-12-26 in CI at the tag; 0.1.3 installed from `dev`, and built in QEMU by an ordinary user from the published recipe with `slopcc` 0.1.1, PASS 2026-12-26
+- **Known problems:** `/proc`/`statfs` Linux only; values are those of the running host
 
 ## Known issues
 
@@ -25,8 +26,7 @@ None recorded besides *Known problems* above.
 
 ## Next tasks
 
-1. Finish the move to its own repository
-   ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component), D-246). It is in no image and is
-   removed from `Slopinux/slopinux` after its first release (D-268).
+1. A second release, with an update from 0.1.3 and a rollback. Then an owner publishes it in `extra`,
+   after `slopcc`, which the recipe needs (D-268, [step 8](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component)).
 2. Owner answer on the Packages field (D-148).
 3. Add a committed QEMU suite if the owners want one.
