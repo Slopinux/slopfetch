@@ -61,9 +61,7 @@ make slopfetch-test     # host suite: 47 checks
 make analyze            # static analysis
 ```
 
-`tests/slopfetch/boot.sl` runs it in Slopinux in QEMU: with `make run-test-sdk` in
-`Slopinux/slopinux`, with `make run-tests` in slopfetch's own repository. The move there is
-described in [DECENTRALIZATION.md](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component).
+`make run-tests` boots Slopinux in QEMU and runs `tests/slopfetch/boot.sl` there.
 
 The host suite covers `--help`, `--version`, an unknown option, plain/color
 output, a pipe defaulting to no color, pseudo-terminal default color,
@@ -76,11 +74,18 @@ linked with `-nostdlib` against sloplibc and has no `PT_INTERP` or `DT_NEEDED`.
 
 ## Package availability
 
-As of 2026-12-22, none of the [current SPAM channels](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)
-(`core`, `extra`, `community`, `dev`) lists `slopfetch`. To build it from this
-tree, see [Build and tests](#build-and-tests). The next release is 0.1.3, from slopfetch's own
-repository, first in `dev` and later in `extra`. It is only a SPAM package: no Slopinux image
-contains it (D-268).
+`slopfetch` 0.1.3 is in the SPAM channel `dev` since 2026-12-26, as a package and as a recipe. It is
+the first release from this repository, made at the tag `v0.1.3`. The
+[page about the channels](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)
+has the checksum of the archive and says how to add `dev`. Then:
+
+```sh
+spam update
+spam install slopfetch
+```
+
+It is only a SPAM package: no Slopinux image contains it. After a second release that was tested
+with an update and a rollback it is also published in `extra` (D-268).
 
 ### Historical package on `main`
 

@@ -15,6 +15,4 @@ STATUS.md for a result from before 2026-12-22 mean [STATUS-ARCHIVE.md](https://g
   output. The binary is static and passes the ELF audit; the ad hoc live-repo
   QEMU install is recorded in STATUS.md and is not a committed suite.
 - `tests/slopfetch/boot.sl`, in a booted Slopinux in QEMU (D-240) — the OS, kernel, shell and
-  user lines, and status 2 for an unknown option. `make run-tests` runs it in slopfetch's own
-  repository. In `Slopinux/slopinux`, `make run-test-sdk` writes that repository and does the
-  same, and `make split-test-slopfetch` runs `make check` and `make release` there (D-246).
+  user lines, and status 2 for an unknown option. `make run-tests` runs it.
