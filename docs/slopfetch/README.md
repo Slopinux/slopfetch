@@ -73,7 +73,7 @@ linked with `-nostdlib` against sloplibc and has no `PT_INTERP` or `DT_NEEDED`.
 
 ## Package availability
 
-`slopfetch` 0.1.4 is in the SPAM channel `dev` since 2026-12-29, as a package and as a recipe. The first
+`slopfetch` 0.1.4 is in the SPAM channels `extra` and `dev` since 2026-12-29, as a package and as a recipe. The first
 release from this repository was 0.1.3. The
 [page about the channels](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)
 has the checksum of the archive and says how to add `dev`. Then:
@@ -83,8 +83,8 @@ spam update
 spam install slopfetch
 ```
 
-It is only a SPAM package: no Slopinux image contains it. 0.1.4 is the second release that was tested
-with an update and a rollback, so an owner can publish it in `extra` too (D-268).
+It is only a SPAM package: no Slopinux image contains it (D-268). Building it from the recipe needs `slopcc`,
+which `extra` does not have: add `dev` for that.
 
 ### Historical package on `main`
 
