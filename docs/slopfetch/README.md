@@ -34,7 +34,7 @@ unknown option prints a message and the usage to standard error and exits 2.
 | Host | `uname().nodename` |
 | Kernel | `uname().release` |
 | Uptime | the seconds in `/proc/uptime`, as days/hours/minutes |
-| Packages | the installed packages of the system and of the user, as many as `spam --system list` and `spam list` show together (slopfetch-001). `n/a` if neither has ever used SPAM, or if a directory of SPAM cannot be read |
+| Packages | the installed packages of the system and of the user, as many as `spam --system list` and `spam --user list` show together (slopfetch-001). `n/a` if neither has ever used SPAM, or if a directory of SPAM cannot be read |
 | Shell | `$SHELL`, then the passwd entry, then `/bin/slopsh` |
 | User | the passwd name of `getuid()`, then `$USER`, then the numeric uid |
 | Memory | `MemTotal:` and `MemAvailable:` (or `MemFree:`) from `/proc/meminfo` |
