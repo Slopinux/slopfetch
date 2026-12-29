@@ -21,7 +21,7 @@ struct fetch_info {
     char terminal[64];
 };
 
-/* Collects every field from uname, /etc/os-release, /proc and statfs("/"). */
+/* Collects every field from uname, /etc/os-release, /proc, SPAM's state and statfs("/"). */
 void fetch_info_collect(struct fetch_info *info);
 
 #endif
