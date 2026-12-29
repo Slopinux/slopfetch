@@ -64,3 +64,22 @@
   objects and build-dependency objects, never falls on removal and rises on an
   upgrade; should the owners prefer the current generation's installed packages
   instead? The current choice avoids duplicating SPAM's parser and is documented.
+  Answered on 2026-12-29: the installed packages (slopfetch-001).
+
+## slopfetch-001 — `Packages` counts the installed packages (amends D-148)
+
+- **Date:** 2026-12-29 · **Status:** decided by the owner ZBager; the details are proposed for review.
+- **Problem:** the count was that of the stored archives. SPAM keeps those after an update or a removal,
+  and stores build tools there too, so it said 4 when one package was installed.
+- **Choice:** the packages that are installed now, as many as `spam list` has lines: first those of the
+  system (`/var/lib/spam`), then the user's own (`$HOME/.local/share/spam`), added up. Before, the user's
+  own were not shown when the system had any.
+- **How:** SPAM's current generation has one directory `aliases/NAME@VERSION/` for every installed version,
+  also of a package without files, and links for the short names (D-090). `slopfetch` counts the
+  directories. So it needs no reader for SPAM's database and starts no program.
+- **When it cannot know:** `n/a` if one of the two directories is there but cannot be read, because a number
+  that is too small would look right. `0` if SPAM was used but nothing is installed.
+- **Alternatives:** read `database.json`: a JSON parser for one number. Run `spam list`: `slopfetch` starts no
+  other program.
+- **Limits:** only the default profile. If SPAM ever changes the layout of `aliases/`, the count has to follow.
+- `SLOPFETCH_SPAM_STORE`, which only the tests used, is replaced by `SLOPFETCH_SPAM_STATE`.

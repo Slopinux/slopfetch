@@ -33,6 +33,7 @@ def make_env(overrides=None):
     value = dict(os.environ)
     value.pop("NO_COLOR", None)
     value.pop("SLOPFETCH_OS_RELEASE", None)
+    value.pop("SLOPFETCH_SPAM_STATE", None)
     value.update(overrides or {})
     return value
 
@@ -74,6 +75,19 @@ def run_tty(args, env=None):
         os.close(master)
 
 
+def make_state(state, *exact, links=(), profile="default"):
+    """A profile below one of SPAM's state directories, as SPAM lays it out: a directory for
+    every installed version, links for the short names."""
+    aliases = state / "profiles" / profile / "generations" / "g-1" / "aliases"
+    aliases.mkdir(parents=True)
+    for name in exact:
+        (aliases / name).mkdir()
+    for name, target in links:
+        (aliases / name).symlink_to(target)
+    (state / "profiles" / profile / "current").symlink_to("generations/g-1")
+    return aliases
+
+
 def main() -> int:
     if not BINARY.exists():
         print(f"slopfetch-test: missing {BINARY}", file=sys.stderr)
@@ -82,18 +96,24 @@ def main() -> int:
         shutil.rmtree(WORK)
     WORK.mkdir(parents=True, mode=0o700)
     home = WORK / "home"
-    store = WORK / "store"
+    state = WORK / "state"
     home.mkdir(mode=0o700)
-    store.mkdir(mode=0o700)
-    # Three store names and four negatives: wrong lengths, uppercase hex and a
-    # non-hex name must not increase the count.
-    for name in ["0" * 64, "a" * 64, "f" * 64,
-                 "0" * 63, "a" * 65, "A" * 64, "not-a-store"]:
-        (store / name).mkdir()
+    # Three installed versions of two packages. Nothing else there is an installed package: the
+    # short names, a file, stored archives, an earlier generation and another profile.
+    aliases = make_state(state, "tool@1.0.0", "tool@2.1.0", "empty@0.1.0", links=[
+        ("tool", "tool@2.1.0"), ("tool@1", "tool@1.0.0"), ("tool@2", "tool@2.1.0"),
+        ("tool@2.1", "tool@2.1.0"), ("empty", "empty@0.1.0"), ("empty@0", "empty@0.1.0")])
+    (aliases / "tool@2.1.0" / "bin").mkdir()
+    (aliases / "file@1.0.0").write_text("")
+    for digit in "0123456789":
+        (state / "store" / (digit * 64)).mkdir(parents=True)
+    for name in ("old@1.0.0", "old@1.1.0"):
+        (state / "profiles" / "default" / "generations" / "g-0" / "aliases" / name).mkdir(parents=True)
+    make_state(state, "other@1.0.0", profile="work")
 
     result = run(["--version"])
     check("--version exits 0", result.returncode == 0, result.stderr.decode())
-    check("--version text", result.stdout == b"slopfetch 0.1.4\n", result.stdout)
+    check("--version text", result.stdout == b"slopfetch 0.1.5\n", result.stdout)
 
     result = run(["--help"])
     text = result.stdout.decode(errors="replace")
@@ -110,7 +130,7 @@ def main() -> int:
         "HOME": str(home),
         "SHELL": "/bin/test-shell",
         "TERM": "slop-test-term",
-        "SLOPFETCH_SPAM_STORE": str(store),
+        "SLOPFETCH_SPAM_STATE": str(state),
     }
     result = run(["--no-color"], env)
     out = result.stdout.decode(errors="replace")
@@ -122,7 +142,7 @@ def main() -> int:
     check("logo is printed", "SLOPINUX" in out and "o o" in out, out)
     check("shell comes from the environment", "Shell: /bin/test-shell" in out, out)
     check("terminal comes from the environment", "Terminal: slop-test-term" in out, out)
-    check("store objects are counted", "Packages: 3" in out, out)
+    check("installed versions are counted", "Packages: 3" in out.splitlines()[4], out)
     check("kernel is non-empty", not any(line == "Kernel: " for line in out.splitlines()), out)
     check("user is non-empty", not any(line == "User: " for line in out.splitlines()), out)
     check("cpu is non-empty", not any(line == "CPU: " for line in out.splitlines()), out)
@@ -181,10 +201,26 @@ def main() -> int:
     text = result.stdout.decode(errors="replace")
     check("the last color flag wins", "\x1b" not in text, repr(text[:200]))
 
-    # A missing store must not be an error: it prints n/a instead.
-    result = run(["--no-color"], dict(env, SLOPFETCH_SPAM_STORE=str(WORK / "absent")))
-    check("a missing store is n/a", result.returncode == 0 and "Packages: n/a" in
-          result.stdout.decode(errors="replace"), result.stdout.decode(errors="replace"))
+    def packages(name, expected, system, user):
+        result = run(["--no-logo"], dict(env, SLOPFETCH_SPAM_STATE=str(system), HOME=str(user)))
+        text = result.stdout.decode(errors="replace")
+        check(name, result.returncode == 0 and f"Packages: {expected}" in text.splitlines(), text)
+
+    absent = WORK / "absent"
+    own, fresh, broken = WORK / "own", WORK / "fresh", WORK / "broken"
+    make_state(own / ".local/share/spam", "mine@1.0.0", "tool@1.0.0", links=[("mine", "mine@1.0.0")])
+    # Used, but nothing was ever installed: `spam repo add` makes such a directory.
+    (fresh / ".local/share/spam/repositories").mkdir(parents=True)
+    make_state(broken / ".local/share/spam").rmdir()
+    packages("no SPAM directory at all is n/a", "n/a", absent, home)
+    packages("only the user's packages", "2", absent, own)
+    packages("the system's packages and the user's", "5", state, own)
+    packages("SPAM without any package is 0", "0", absent, fresh)
+    packages("a user without a package does not hide the system's", "3", state, fresh)
+    packages("nor does a home that is no directory", "3", state, "/dev/null")
+    packages("a directory that cannot be read is n/a", "n/a", state, broken)
+    packages("the same for the system's", "n/a", broken / ".local/share/spam", own)
+    packages("a home that is too long is n/a", "n/a", state, "/" + "h" * 600)
 
     print(f"slopfetch-test: {checks - failures} of {checks} checks passed")
     return 0 if failures == 0 else 1

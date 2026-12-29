@@ -34,7 +34,7 @@ unknown option prints a message and the usage to standard error and exits 2.
 | Host | `uname().nodename` |
 | Kernel | `uname().release` |
 | Uptime | the seconds in `/proc/uptime`, as days/hours/minutes |
-| Packages | the number of SHA-256-named entries in `/var/lib/spam/store`, else `$HOME/.local/share/spam/store`; `n/a` if neither exists. This counts store objects (one per package archive), not installed names or versions: store objects are never removed by `spam clean`, build dependencies are stored there too, an upgrade adds one and a removal subtracts nothing |
+| Packages | the installed packages of the system and of the user, as many as `spam --system list` and `spam list` show together (slopfetch-001). `n/a` if neither has ever used SPAM, or if a directory of SPAM cannot be read |
 | Shell | `$SHELL`, then the passwd entry, then `/bin/slopsh` |
 | User | the passwd name of `getuid()`, then `$USER`, then the numeric uid |
 | Memory | `MemTotal:` and `MemAvailable:` (or `MemFree:`) from `/proc/meminfo` |
@@ -47,7 +47,7 @@ Every read is bounded; a missing or malformed file makes its field `n/a` or
 from a file or the environment, not only control bytes, is replaced with `?`, so
 a hostile `TERM`, host name or os-release value cannot send a terminal escape
 through the fetch output; non-ASCII UTF-8 names therefore show as `?` per byte.
-`SLOPFETCH_SPAM_STORE` overrides the store path used for the package count and
+`SLOPFETCH_SPAM_STATE` is read in place of the system's directory `/var/lib/spam` and
 `SLOPFETCH_OS_RELEASE` overrides the os-release file read for the OS field (tests
 use them); neither is needed in normal use. os-release values are trimmed of
 trailing whitespace before quotes are stripped, and an empty `PRETTY_NAME` falls
@@ -57,7 +57,7 @@ through to `NAME`.
 
 ```sh
 make slopfetch          # build and audit
-make slopfetch-test     # host suite: 47 checks
+make slopfetch-test     # host suite: 55 checks
 make analyze            # static analysis
 ```
 
@@ -66,16 +66,15 @@ make analyze            # static analysis
 The host suite covers `--help`, `--version`, an unknown option, plain/color
 output, a pipe defaulting to no color, pseudo-terminal default color,
 `NO_COLOR=1`, empty `NO_COLOR`, `--no-logo`, the last color flag winning, every
-label, the logo, a known package count with wrong-length and uppercase-hex
-negatives, an absent store, os-release trimming and empty `PRETTY_NAME`
+label, the logo, the installed packages of the system and of the user, os-release trimming and empty `PRETTY_NAME`
 fallback, non-ASCII sanitization, bounded line lengths and the absence of escape
 bytes in plain output. The binary is static and passes the ELF audit; it is
 linked with `-nostdlib` against sloplibc and has no `PT_INTERP` or `DT_NEEDED`.
 
 ## Package availability
 
-`slopfetch` 0.1.3 is in the SPAM channel `dev` since 2026-12-26, as a package and as a recipe. It is
-the first release from this repository, made at the tag `v0.1.3`. The
+`slopfetch` 0.1.4 is in the SPAM channels `extra` and `dev` since 2026-12-29, as a package and as a recipe. The first
+release from this repository was 0.1.3. The
 [page about the channels](https://github.com/Slopinux/slopinux/blob/main/docs/spam/LIVE-REPO.md)
 has the checksum of the archive and says how to add `dev`. Then:
 
@@ -84,8 +83,8 @@ spam update
 spam install slopfetch
 ```
 
-It is only a SPAM package: no Slopinux image contains it. After a second release that was tested
-with an update and a rollback it is also published in `extra` (D-268).
+It is only a SPAM package: no Slopinux image contains it (D-268). Building it from the recipe needs `slopcc`,
+which `extra` does not have: add `dev` for that.
 
 ### Historical package on `main`
 
@@ -111,11 +110,8 @@ rebuilt byte-for-byte from this repository alone.
 ## Limits
 
 - Linux `/proc` and `statfs` only; no BSD/macOS support.
-- The package count is store objects, not names or versions; it does not parse
-  the SPAM database. It includes unreferenced objects left by removals and
-  build-dependency objects, never decreases on removal and increases on upgrade;
-  whether to count the current generation's installed packages instead is
-  D-148's open owner question.
+- The package count has only the default profile. Two installed versions of a package count twice, and so
+  does a package that the system and the user both have.
 - No GPU, resolution, window manager, theme, JSON output or remote fetch.
 - The default values (OS, memory, disk, host) are those of the running system,
   not a snapshot of the package's build host.

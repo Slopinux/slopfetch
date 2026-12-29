@@ -7,10 +7,13 @@
 #include "info.h"
 
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/statfs.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -270,76 +273,92 @@ static void read_uptime(struct fetch_info *info)
         (void)snprintf(info->uptime, sizeof info->uptime, "%llus", seconds);
 }
 
-static int store_name(const char *name)
+enum installed { INSTALLED_ABSENT, INSTALLED_COUNTED, INSTALLED_UNKNOWN };
+
+/* What a failed look at a path says: nothing is there, or nobody knows. */
+static enum installed absent_or_unknown(void)
 {
-    size_t index;
-
-    if (strlen(name) != 64)
-        return 0;
-    for (index = 0; index < 64; index++)
-    {
-        char character = name[index];
-
-        if (!((character >= '0' && character <= '9') ||
-              (character >= 'a' && character <= 'f')))
-            return 0;
-    }
-    return 1;
+    return errno == ENOENT || errno == ENOTDIR ? INSTALLED_ABSENT : INSTALLED_UNKNOWN;
 }
 
-/* Returns 1 when the directory was read (even if it held no objects). */
-static int count_store(const char *path, unsigned long long *count)
+/*
+ * Adds the installed packages of the default profile below one of SPAM's state
+ * directories to *count: as many as `spam list` has lines. SPAM gives every installed
+ * version one real directory aliases/NAME@VERSION; the short names beside them are links.
+ */
+static enum installed count_installed(const char *state, unsigned long long *count)
 {
-    DIR *dir = opendir(path);
+    char path[512];
+    struct stat status;
     struct dirent *entry;
+    enum installed result = INSTALLED_COUNTED;
+    DIR *dir;
+    int fd;
+    int length = snprintf(path, sizeof path, "%s/profiles/default/current", state);
 
-    *count = 0;
-    if (dir == NULL)
-        return 0;
-    while ((entry = readdir(dir)) != NULL)
+    if (length < 0 || (size_t)length + sizeof "/aliases" > sizeof path)
+        return INSTALLED_UNKNOWN;
+    if (lstat(path, &status) != 0)
     {
-        if (store_name(entry->d_name))
+        if (absent_or_unknown() == INSTALLED_UNKNOWN)
+            return INSTALLED_UNKNOWN;
+        /* SPAM was used there, but nothing was ever installed. */
+        return stat(state, &status) == 0 ? INSTALLED_COUNTED : absent_or_unknown();
+    }
+    memcpy(path + length, "/aliases", sizeof "/aliases");
+    fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return INSTALLED_UNKNOWN;
+    dir = fdopendir(fd);
+    if (dir == NULL)
+    {
+        (void)close(fd);
+        return INSTALLED_UNKNOWN;
+    }
+    while (errno = 0, (entry = readdir(dir)) != NULL)
+    {
+        if (strchr(entry->d_name, '@') == NULL)
+            continue;
+        if (fstatat(fd, entry->d_name, &status, AT_SYMLINK_NOFOLLOW) != 0)
+        {
+            result = INSTALLED_UNKNOWN;
+            break;
+        }
+        if (S_ISDIR(status.st_mode))
             (*count)++;
     }
+    if (entry == NULL && errno != 0)
+        result = INSTALLED_UNKNOWN;
     (void)closedir(dir);
-    return 1;
+    return result;
 }
 
+/* The system's packages and the user's own. A number that would be too small is not shown. */
 static void read_packages(struct fetch_info *info)
 {
     unsigned long long count = 0;
-    int found = 0;
-    const char *override = getenv("SLOPFETCH_SPAM_STORE");
+    const char *state = getenv("SLOPFETCH_SPAM_STATE");
+    const char *home = getenv("HOME");
+    enum installed of_system, of_user = INSTALLED_ABSENT;
 
-    if (override != NULL && override[0] != '\0')
+    if (state == NULL || state[0] == '\0')
+        state = "/var/lib/spam";
+    of_system = count_installed(state, &count);
+    if (home != NULL && home[0] != '\0')
     {
-        found = count_store(override, &count);
-        goto done;
-    }
-    if (count_store("/var/lib/spam/store", &count))
-    {
-        found = 1;
-        if (count != 0)
-            goto done;
-    }
-    {
-        const char *home = getenv("HOME");
         char path[512];
+        int length = snprintf(path, sizeof path, "%s/.local/share/spam", home);
 
-        if (home != NULL && home[0] != '\0')
-        {
-            int length = snprintf(path, sizeof path, "%s/.local/share/spam/store", home);
-
-            if (length > 0 && (size_t)length < sizeof path &&
-                count_store(path, &count))
-                found = 1;
-        }
+        if (length > 0 && (size_t)length < sizeof path)
+            of_user = count_installed(path, &count);
+        else
+            of_user = INSTALLED_UNKNOWN;
     }
-done:
-    if (found)
-        (void)snprintf(info->packages, sizeof info->packages, "%llu", count);
-    else
+    if (of_system == INSTALLED_UNKNOWN || of_user == INSTALLED_UNKNOWN ||
+        (of_system == INSTALLED_ABSENT && of_user == INSTALLED_ABSENT))
         copy_string(info->packages, sizeof info->packages, "n/a");
+    else
+        (void)snprintf(info->packages, sizeof info->packages, "%llu", count);
 }
 
 static void read_disk(struct fetch_info *info)
