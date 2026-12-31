@@ -113,7 +113,7 @@ def main() -> int:
 
     result = run(["--version"])
     check("--version exits 0", result.returncode == 0, result.stderr.decode())
-    check("--version text", result.stdout == b"slopfetch 0.1.5\n", result.stdout)
+    check("--version text", result.stdout == b"slopfetch 0.1.6\n", result.stdout)
 
     result = run(["--help"])
     text = result.stdout.decode(errors="replace")
