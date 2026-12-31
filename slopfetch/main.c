@@ -13,7 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define VERSION "0.1.5"
+#define VERSION "0.1.6"
 
 struct field {
     const char *label;
